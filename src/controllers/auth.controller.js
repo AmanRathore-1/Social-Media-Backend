@@ -46,23 +46,19 @@ export const Signup = asyncHandler(async (req, res) => {
 // =========================
 export const login = asyncHandler(async (req, res) => {
 
+    const start = performance.now();
+
     const { email, password } = req.body;
 
-    if (!email || !password) {
-        throw new ApiError(400, "Email and password are required");
-    }
+    const t1 = performance.now();
 
     const user = await User.findOne({ email }).select("+password");
 
-    if (!user) {
-        throw new ApiError(404, "User not found");
-    }
+    const t2 = performance.now();
 
     const isPasswordMatch = await bcrypt.compare(password, user.password);
 
-    if (!isPasswordMatch) {
-        throw new ApiError(401, "Invalid password");
-    }
+    const t3 = performance.now();
 
     const token = jwt.sign(
         { id: user._id },
@@ -72,7 +68,18 @@ export const login = asyncHandler(async (req, res) => {
         }
     );
 
-    const loggedInUser = await User.findById(user._id).select("-password");
+    const t4 = performance.now();
+
+    const loggedInUser = user.toObject();
+    delete loggedInUser.password;
+
+    console.log({
+        validation: (t1 - start).toFixed(2) + " ms",
+        mongo: (t2 - t1).toFixed(2) + " ms",
+        bcrypt: (t3 - t2).toFixed(2) + " ms",
+        jwt: (t4 - t3).toFixed(2) + " ms",
+        total: (t4 - start).toFixed(2) + " ms",
+    });
 
     return res.status(200).json(
         new ApiResponse(
@@ -84,5 +91,4 @@ export const login = asyncHandler(async (req, res) => {
             "Login successful"
         )
     );
-
 });

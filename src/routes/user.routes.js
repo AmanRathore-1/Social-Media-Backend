@@ -10,8 +10,8 @@ import {
 
 const router = Router();
 
-router.post("/signup", authLimiter, Signup);
-router.post("/signin", authLimiter, login);
+router.post("/signup", Signup);
+router.post("/signin", login);
 
 router.get("/profile", protect, getProfile);
 router.put("/profile", protect, updateProfile);
