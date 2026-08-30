@@ -61,6 +61,9 @@ export const createComment = asyncHandler(async (req, res) => {
 // =========================
 // Get Comments
 // =========================
+// =========================
+// Get Comments
+// =========================
 export const getComments = asyncHandler(async (req, res) => {
 
     const { postId } = req.params;
@@ -69,17 +72,48 @@ export const getComments = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Invalid Post ID");
     }
 
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+
+    if (page < 1) {
+        throw new ApiError(400, "Page must be greater than 0");
+    }
+
+    if (limit < 1) {
+        throw new ApiError(400, "Limit must be greater than 0");
+    }
+
+    if (limit > 50) {
+        throw new ApiError(400, "Limit cannot be greater than 50");
+    }
+
+    const skip = (page - 1) * limit;
+
     const comments = await Comment.find({
         post: postId
     })
         .populate("user", "name username profilePic isVerified")
-        .sort({ createdAt: -1 });
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
+
+    const totalComments = await Comment.countDocuments({
+        post: postId
+    });
+
+    const totalPages = Math.ceil(totalComments / limit);
 
     return res.status(200).json(
         new ApiResponse(
             200,
             {
                 count: comments.length,
+                totalComments,
+                currentPage: page,
+                totalPages,
+                hasNextPage: page < totalPages,
+                hasPreviousPage: page > 1,
                 comments
             },
             "Comments fetched successfully"
@@ -87,6 +121,8 @@ export const getComments = asyncHandler(async (req, res) => {
     );
 
 });
+
+
 // =========================
 // Update Comment
 // =========================

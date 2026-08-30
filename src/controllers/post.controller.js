@@ -11,7 +11,7 @@ import ApiResponse from "../utils/ApiResponse.js";
 // =========================
 export const createPost = asyncHandler(async (req, res) => {
 
-    const { caption } = req.body;
+    const caption = req.body?.caption;
 
     if (!req.file) {
         throw new ApiError(400, "Please upload an image");
@@ -34,30 +34,65 @@ export const createPost = asyncHandler(async (req, res) => {
             "Post created successfully"
         )
     );
-
 });
 
 // =========================
 // Get All Posts
 // =========================
+
 export const getAllPosts = asyncHandler(async (req, res) => {
 
+    // Get pagination values from query parameters
+    let page = parseInt(req.query.page) || 1;
+    let limit = parseInt(req.query.limit) || 10;
+
+    // Validate page
+  if (page < 1) {
+    throw new ApiError(400, "Page must be greater than 0");
+}
+
+    // Prevent clients from requesting too much data
+   if (limit < 1) {
+    throw new ApiError(400, "Limit must be greater than 0");
+}
+
+  if (limit > 50) {
+    throw new ApiError(400, "Limit cannot be greater than 50");
+}
+
+    // Calculate how many documents MongoDB should skip
+    const skip = (page - 1) * limit;
+
+    // Fetch paginated posts
     const posts = await Post.find()
         .populate("user", "name profilePic")
-        .sort({ createdAt: -1 });
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
+
+    // Get total number of posts
+    const totalPosts = await Post.countDocuments();
+
+    // Calculate total number of pages
+    const totalPages = Math.ceil(totalPosts / limit);
 
     return res.status(200).json(
         new ApiResponse(
             200,
             {
                 count: posts.length,
+                totalPosts,
+                currentPage: page,
+                totalPages,
+                hasNextPage: page < totalPages,
+                hasPreviousPage: page > 1,
                 posts,
             },
             "Posts fetched successfully"
         )
     );
-
 });
+
 
 // =========================
 // Get Post By Id
@@ -186,23 +221,53 @@ export const deletePost = asyncHandler(async (req, res) => {
 // =========================
 export const getMyPosts = asyncHandler(async (req, res) => {
 
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    // Validate pagination
+    if (page < 1) {
+        throw new ApiError(400, "Page must be greater than 0");
+    }
+
+    if (limit < 1) {
+        throw new ApiError(400, "Limit must be greater than 0");
+    }
+
+    if (limit > 50) {
+        throw new ApiError(400, "Limit cannot be greater than 50");
+    }
+
+    const skip = (page - 1) * limit;
+
     const posts = await Post.find({
         user: req.user._id
     })
         .populate("user", "name profilePic")
-        .sort({ createdAt: -1 });
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
+
+    const totalPosts = await Post.countDocuments({
+        user: req.user._id
+    });
+
+    const totalPages = Math.ceil(totalPosts / limit);
 
     return res.status(200).json(
         new ApiResponse(
             200,
             {
                 count: posts.length,
+                totalPosts,
+                currentPage: page,
+                totalPages,
+                hasNextPage: page < totalPages,
+                hasPreviousPage: page > 1,
                 posts
             },
             "My posts fetched successfully"
         )
     );
-
 });
 
 // =========================
